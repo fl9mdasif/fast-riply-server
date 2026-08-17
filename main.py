@@ -7,7 +7,7 @@ from src.utils.helpers import load_config, logger
 config = load_config()
 
 app = FastAPI(
-    title="RAG SaaS — AI Customer Support Solution",
+    title="RAG SaaS - AI Customer Support Solution",
     description="""
 ## Enterprise RAG Engine for AI Customer Support
 

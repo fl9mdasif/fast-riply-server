@@ -10,7 +10,7 @@ from src.utils.helpers import load_config, logger
 load_dotenv()
 
 config = load_config().get("llm", {})
-MODEL_NAME = config.get("model", "gemini-2.5-flash")
+MODEL_NAME = config.get("model", "gemini-3.6-flash")
 
 
 class LLMClient:
@@ -56,21 +56,39 @@ class LLMClient:
         # Step 4: Invoke LLM
         try:
             response = self.llm.invoke(filled_prompt)
-            answer_text = response.content
+            raw_content = response.content
+            
+            # If LangChain returns a list of blocks/dicts, extract text parts only
+            if isinstance(raw_content, list):
+                text_parts = []
+                for item in raw_content:
+                    if isinstance(item, dict) and "text" in item:
+                        text_parts.append(item["text"])
+                    elif isinstance(item, str):
+                        text_parts.append(item)
+                    elif hasattr(item, "text"):
+                        text_parts.append(getattr(item, "text"))
+                answer_text = "".join(text_parts).strip()
+            else:
+                answer_text = str(raw_content).strip()
         except Exception as e:
             logger.error(f"Error calling LLM: {e}")
             answer_text = f"LLM Generation Error: {str(e)}"
 
         # Step 5: Format sources summary
-        sources = [
-            {
-                "text_snippet": r["text"][:150] + ("..." if len(r["text"]) > 150 else ""),
+        sources = []
+        for r in search_results:
+            clean_snippet = r["text"].replace("\x00", "").replace("\u0000", "").strip()
+            # Collapse multiple consecutive spaces/newlines for readable snippet
+            clean_snippet = " ".join(clean_snippet.split())
+            snippet_preview = clean_snippet[:200] + ("..." if len(clean_snippet) > 200 else "")
+            
+            sources.append({
+                "text_snippet": snippet_preview,
                 "similarity": r["similarity"],
                 "source": r["metadata"].get("source", "unknown"),
                 "page": r["metadata"].get("page", 1)
-            }
-            for r in search_results
-        ]
+            })
 
         return {
             "answer": answer_text,

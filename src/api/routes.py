@@ -34,51 +34,48 @@ class EmbedRequest(BaseModel):
 # ── File Upload & Ingestion Endpoints ────────────────────
 
 @router.post("/api/ingest/files/{client_id}", tags=["Ingestion"])
-async def ingest_files(client_id: str, files: List[UploadFile] = File(...)):
+async def ingest_files(
+    client_id: str,
+    file: UploadFile = File(..., description="Upload a PDF, DOCX, XLSX, or Text file")
+):
     """
-    Upload one or multiple PDF or Text files to be embedded and stored in ChromaDB.
+    Upload a PDF, DOCX, XLSX, or Text file to be embedded and stored in ChromaDB.
     """
     clean_id = sanitize_client_id(client_id)
-    if not files:
-        raise HTTPException(status_code=400, detail="No files uploaded.")
+    if not file or not file.filename:
+        raise HTTPException(status_code=400, detail="No file selected for upload.")
 
-    total_chunks_indexed = 0
-    file_summaries = []
+    filename = file.filename
+    try:
+        content = await file.read()
+        # Step 1: Load/extract document text
+        docs = DocumentLoader.load_file(content, filename)
+        if not docs:
+            raise HTTPException(status_code=400, detail=f"File '{filename}' is empty or contains no readable text.")
 
-    for file in files:
-        filename = file.filename
-        try:
-            content = await file.read()
-            # Step 1: Load/extract document text
-            docs = DocumentLoader.load_file(content, filename)
-            if not docs:
-                file_summaries.append({"filename": filename, "status": "skipped", "reason": "empty content"})
-                continue
+        # Step 2: Chunk documents
+        chunks = chunker.process_documents(docs)
 
-            # Step 2: Chunk documents
-            chunks = chunker.process_documents(docs)
+        # Step 3 & 4: Embed & store in ChromaDB
+        indexed_count = VectorStore.upsert_documents(clean_id, chunks)
 
-            # Step 3 & 4: Embed & store in ChromaDB
-            indexed_count = VectorStore.upsert_documents(clean_id, chunks)
-            total_chunks_indexed += indexed_count
-
-            file_summaries.append({
+        return {
+            "message": f"Successfully processed file '{filename}'.",
+            "client_id": clean_id,
+            "total_chunks_indexed": indexed_count,
+            "file_details": {
                 "filename": filename,
                 "status": "success",
                 "extracted_pages": len(docs),
                 "chunks_created": len(chunks)
-            })
+            }
+        }
 
-        except Exception as e:
-            logger.error(f"Error processing file '{filename}': {e}")
-            file_summaries.append({"filename": filename, "status": "error", "error": str(e)})
-
-    return {
-        "message": f"Successfully processed {len(files)} file(s).",
-        "client_id": clean_id,
-        "total_chunks_indexed": total_chunks_indexed,
-        "file_details": file_summaries
-    }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error processing file '{filename}': {e}")
+        raise HTTPException(status_code=500, detail=f"Error processing file '{filename}': {str(e)}")
 
 
 @router.post("/api/ingest/text/{client_id}", tags=["Ingestion"])

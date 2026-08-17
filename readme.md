@@ -110,7 +110,7 @@ GEMINI_API_KEY=your_google_gemini_api_key_here
 ```bash
 python main.py
 # অথবা uvicorn দিয়ে:
-uvicorn main.py:app --reload --port 8000
+uvicorn main:app --reload --port 8000
 ```
 সার্ভার চালু হলে **Swagger UI** দেখুন: `http://localhost:8000/docs`
 

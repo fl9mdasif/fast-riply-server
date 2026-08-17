@@ -22,8 +22,8 @@ class TextChunker:
         if not text:
             return []
 
-        # Split by double newlines (paragraphs) first
-        paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+        # Split by double newlines, numbered lists (1., 2., ১., ২.), or section headers
+        paragraphs = [p.strip() for p in re.split(r"\n\s*\n|\n(?=[০-৯0-9]+\.\s)|\n(?=[#=]{3,})", text) if p.strip()]
         
         chunks = []
         current_chunk = ""

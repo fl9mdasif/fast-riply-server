@@ -4,7 +4,7 @@ from src.vectordb.vector_store import VectorStore, client as chroma_client
 from src.utils.helpers import load_config, logger
 
 config = load_config().get("retrieval", {})
-DEFAULT_THRESHOLD = config.get("default_threshold", 0.6)
+DEFAULT_THRESHOLD = config.get("default_threshold", 0.25)
 TOP_K = config.get("top_k", 3)
 
 # Common stop words for normalization
@@ -69,7 +69,7 @@ class Retriever:
             expanded_query = normalized_q
             adaptive_threshold = threshold
 
-        adaptive_threshold = max(0.2, adaptive_threshold)
+        adaptive_threshold = max(0.15, adaptive_threshold)
 
         # Step 2: Embed query
         query_vector = get_embedding(expanded_query)
