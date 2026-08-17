@@ -1,0 +1,25 @@
+# RAG SaaS Configuration
+
+embedding:
+  model_name: "paraphrase-multilingual-MiniLM-L12-v2"
+  dimension: 384
+
+chunking:
+  chunk_size: 500
+  chunk_overlap: 50
+  min_chunk_length: 20
+
+vectordb:
+  path: "./chroma_store"
+  distance_metric: "cosine"
+
+retrieval:
+  default_threshold: 0.6
+  top_k: 3
+
+llm:
+  model: "gemini-2.5-flash"
+
+server:
+  host: "0.0.0.0"
+  port: 8000
